@@ -68,8 +68,8 @@ jobs:
               run: |
                   docker push ghcr.io/amauryval/${{ steps.tag.outputs.repo }}:${{ steps.tag.outputs.value }}
 
-            # latest is what the orchestrator runs: the VPS deploys it within 5 minutes
-            # (amauryval/orchestrator, deploy/sync.sh).
+            # latest is what the orchestrator runs: deployed by its Deploy action, run by hand
+            # (amauryval/orchestrator).
             - name: Move latest
               if: steps.latest.outputs.move == 'true'
               run: |
@@ -97,4 +97,4 @@ jobs:
                   # Fails, and leaves latest alone, when the version was never published.
                   docker buildx imagetools inspect "$image:$VERSION" >/dev/null
                   docker buildx imagetools create --tag "$image:latest" "$image:$VERSION"
-                  echo "::notice::$image:latest -> $VERSION (the VPS deploys it within 5 minutes)"
+                  echo "::notice::$image:latest -> $VERSION (deploy it with the Deploy action of amauryval/orchestrator)"
