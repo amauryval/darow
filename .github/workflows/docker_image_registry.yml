@@ -4,9 +4,18 @@ on:
     push:
         tags:
             - '*'
+    # Points :latest, what the orchestrator runs, at a version already published, without
+    # rebuilding it: first setup, or rollback.
+    workflow_dispatch:
+        inputs:
+            version:
+                description: Published version to run in production, e.g. 0.11.6-beta
+                required: true
+                type: string
 
 jobs:
     publish-docker-image:
+        if: github.event_name == 'push'
         runs-on: ubuntu-24.04
         steps:
             - uses: actions/checkout@v4
@@ -44,3 +53,26 @@ jobs:
                   # latest is what the orchestrator runs: the VPS deploys it within 5 minutes
                   # (amauryval/orchestrator, deploy/sync.sh).
                   docker push ghcr.io/amauryval/${{ steps.tag.outputs.repo }}:latest
+
+    promote:
+        if: github.event_name == 'workflow_dispatch'
+        runs-on: ubuntu-24.04
+        steps:
+            - name: Login
+              run: echo $CR_PAT | docker login ghcr.io -u amauryval --password-stdin
+              env:
+                  CR_PAT: ${{ secrets.CR_PAT }}
+
+            - name: Point latest at the version
+              env:
+                  VERSION: ${{ inputs.version }}
+                  REPO: ${{ github.event.repository.name }}
+              run: |
+                  if ! [[ "$VERSION" =~ ^[0-9A-Za-z._-]+$ ]]; then
+                    echo "::error::Invalid version '$VERSION'"; exit 1
+                  fi
+                  image="ghcr.io/amauryval/$(echo "$REPO" | tr '[:upper:]' '[:lower:]')"
+                  # Fails, and leaves latest alone, when the version was never published.
+                  docker buildx imagetools inspect "$image:$VERSION" >/dev/null
+                  docker buildx imagetools create --tag "$image:latest" "$image:$VERSION"
+                  echo "::notice::$image:latest -> $VERSION (the VPS deploys it within 5 minutes)"
