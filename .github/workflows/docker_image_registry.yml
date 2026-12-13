@@ -76,6 +76,21 @@ jobs:
                   docker tag ghcr.io/amauryval/${{ steps.tag.outputs.repo }}:${{ steps.tag.outputs.value }} ghcr.io/amauryval/${{ steps.tag.outputs.repo }}:latest
                   docker push ghcr.io/amauryval/${{ steps.tag.outputs.repo }}:latest
 
+    # Keeps the 10 most recent versions of the image on ghcr and deletes the older ones. A deleted
+    # version can be rebuilt by pushing its git tag again (then Promote it if it must run).
+    cleanup:
+        needs: publish-docker-image
+        runs-on: ubuntu-24.04
+        steps:
+            - uses: actions/delete-package-versions@v5
+              with:
+                  owner: amauryval
+                  package-name: darow
+                  package-type: container
+                  min-versions-to-keep: 10
+                  # Needs the delete:packages scope: PACKAGES_DELETE_TOKEN if set, else CR_PAT.
+                  token: ${{ secrets.PACKAGES_DELETE_TOKEN || secrets.CR_PAT }}
+
     promote:
         if: github.event_name == 'workflow_dispatch'
         runs-on: ubuntu-24.04
