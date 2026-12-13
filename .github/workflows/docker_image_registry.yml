@@ -34,8 +34,13 @@ jobs:
                     --build-arg VERSION=${{ steps.tag.outputs.value }} \
                     --build-arg COMMIT=${COMMIT} \
                     --build-arg BUILD_DATE=${BUILD_DATE} \
-                    --tag ghcr.io/amauryval/${{ steps.tag.outputs.repo }}:${{ steps.tag.outputs.value }}
+                    --label org.opencontainers.image.version=${{ steps.tag.outputs.value }} \
+                    --tag ghcr.io/amauryval/${{ steps.tag.outputs.repo }}:${{ steps.tag.outputs.value }} \
+                    --tag ghcr.io/amauryval/${{ steps.tag.outputs.repo }}:latest
 
             - name: Push
               run: |
                   docker push ghcr.io/amauryval/${{ steps.tag.outputs.repo }}:${{ steps.tag.outputs.value }}
+                  # latest is what the orchestrator runs: the VPS deploys it within 5 minutes
+                  # (amauryval/orchestrator, deploy/sync.sh).
+                  docker push ghcr.io/amauryval/${{ steps.tag.outputs.repo }}:latest
